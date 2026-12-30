@@ -1,0 +1,43 @@
+name: Refresh profile calendar
+on:
+  push:
+    paths:
+      - 'src/**'
+      - 'art/**'
+      - '.github/workflows/refresh.yml'
+      - 'README.md'
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: profile-calendar
+  cancel-in-progress: false
+
+jobs:
+  render:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - name: Test calendar reader
+        run: python3 -B -m unittest discover -s src
+      - name: Render current activity
+        env:
+          GH_TOKEN: ${{ github.token }}
+          USERNAME: ${{ github.repository_owner }}
+        run: python3 -B src/scene.py --username "$USERNAME"
+      - name: Commit changed charts
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- charts/sky.svg charts/sky-mobile.svg
+          if ! git diff --cached --quiet; then
+            git commit -m "Refresh contribution calendar"
+            git push
+          fi
+
